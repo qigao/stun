@@ -7,21 +7,7 @@
 namespace gcanvas::detail
 {
 
-// Physical surface-space half-open bounds, top-left origin. Only the
-// Surface rectangle defines the true sampling boundary. All other bounds
-// are explicit conservative promises about content or requested output.
-struct LayerPixelRect
-{
-    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-
-    constexpr bool valid() const noexcept { return x0 <= x1 && y0 <= y1; }
-    constexpr bool empty() const noexcept { return x0 == x1 || y0 == y1; }
-};
-
-constexpr bool operator==(LayerPixelRect a, LayerPixelRect b) noexcept
-{
-    return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
-}
+using ::gcanvas::LayerPixelRect;
 
 constexpr int min_edge(int a, int b) noexcept { return a < b ? a : b; }
 constexpr int max_edge(int a, int b) noexcept { return a > b ? a : b; }
@@ -106,7 +92,7 @@ struct LayerRegionPlan
     std::size_t target_pixels = 0; // one tile
     std::size_t scratch_targets = 0;
     std::size_t scope_pixels = 0;  // nominal Layer + Scratch, not frame peak
-    std::size_t work_pixels = 0;   // conservative all-passes-at-tile-size charge
+    std::size_t work_pixels = 0;   // all passes + replacement clears at tile size
 };
 
 // Exact for the admitted transparent-zero separable profile, assuming the
@@ -156,7 +142,8 @@ constexpr bool plan_layer_regions(const LayerEffectPlan& effect, int width, int 
     if (!layer_rect_pixels(result.allocation, result.target_pixels) ||
         !checked_layer_product(result.target_pixels, 1U + result.scratch_targets,
                                result.scope_pixels) ||
-        !checked_layer_product(result.target_pixels, cost.work_units, result.work_pixels))
+        !checked_layer_product(result.target_pixels, cost.work_units + effect.pass_count,
+                               result.work_pixels))
         return false;
 
     output = result;
