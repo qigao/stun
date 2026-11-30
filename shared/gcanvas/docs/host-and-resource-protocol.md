@@ -282,8 +282,22 @@ the native scan code with ShiftMask alone, and libxkbcommon converts the
 keysym to UTF-8. This is a live layout query, not a historical event-group
 snapshot. No XIM lookup, keyboard mutation, guessed uppercase mapping,
 or new event queue is used. Unmapped and nonprintable keys have an empty
-name. Windows and Wayland do not guess it. This does not implement
-base-layout identity or key/commit correlation. Linux native
+name. Windows builds a bounded Shift-only map for the current HKL
+on an isolated worker with its own non-input queue, using
+MapVirtualKeyExW and ToUnicodeEx's Windows 10 1607+ non-mutating flag.
+The GUI owner thread only reads the resulting snapshot; the worker
+never attaches to the GUI input queue or activates a keyboard layout.
+The requested HKL is passed directly to MapVirtualKeyExW and ToUnicodeEx.
+Rebuild when HKL changes. ImmIsIME is not a printable-layout capability
+check: the US International HKL can be classified as IME and still
+return a valid Shift translation. Use the actual native result rather
+than rejecting the entire HKL. Dead keys and nonprintable/unmapped
+translations leave the field empty. A native Windows regression
+seeds an acute dead key in the GUI queue before the first query and
+checks that the original composition is still delivered, along with
+layout switching and shifted punctuation. Wayland does not guess it.
+This does not implement base-layout identity or key/commit correlation.
+Linux native
 IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
 
 ## Unified native text delivery
